@@ -1,15 +1,21 @@
 
-from flask import Blueprint, render_template, request, redirect, url_for
+from flask import (
+    Blueprint, render_template, request, redirect, url_for,
+    current_app, send_from_directory, abort
+)
 import markdown
 import bleach
 import re
 import html
+import os
+import uuid
+from werkzeug.utils import secure_filename
+from .models import Workspace, Page, PageVersion, Attachment
 
 from flask_login import login_required, current_user
 from sqlalchemy import func
 
 from .database import db
-from .models import Workspace, Page, PageVersion
 
 workspace = Blueprint("workspace", __name__)
 
@@ -380,8 +386,31 @@ def edit_page(page_id):
         workspace=selected_workspace
     )
 
+# Collect attachment file paths from a page and all its subpages
+def get_attachment_file_paths(page):
+    file_paths = []
 
-# Delete a page and its nested children
+    for attachment in page.attachments:
+        file_paths.append(
+            os.path.join(
+                current_app.config["UPLOAD_FOLDER"],
+                attachment.stored_filename
+            )
+        )
+
+    for child in page.children:
+        file_paths.extend(get_attachment_file_paths(child))
+
+    return file_paths
+
+
+# Remove physical attachment files
+def remove_attachment_files(file_paths):
+    for file_path in file_paths:
+        if os.path.isfile(file_path):
+            os.remove(file_path)
+
+# Delete a page, its nested children, and their attachment files
 @workspace.route("/page/<int:page_id>/delete", methods=["POST"])
 @login_required
 def delete_page(page_id):
@@ -389,8 +418,12 @@ def delete_page(page_id):
 
     workspace_id = page.workspace_id
 
+    file_paths = get_attachment_file_paths(page)
+
     db.session.delete(page)
     db.session.commit()
+
+    remove_attachment_files(file_paths)
 
     return redirect(
         url_for(
@@ -437,8 +470,7 @@ def edit_workspace(workspace_id):
         workspace=selected_workspace
     )
 
-
-# Delete a workspace and its pages
+# Delete a workspace, its pages, and their attachment files
 @workspace.route(
     "/workspace/<int:workspace_id>/delete",
     methods=["POST"]
@@ -452,14 +484,17 @@ def delete_workspace(workspace_id):
         parent_id=None
     ).all()
 
+    file_paths = []
+
     for page in root_pages:
-        db.session.delete(page)
+        file_paths.extend(get_attachment_file_paths(page))
 
     db.session.delete(selected_workspace)
     db.session.commit()
 
-    return redirect(url_for("workspace.workspaces"))
+    remove_attachment_files(file_paths)
 
+    return redirect(url_for("workspace.workspaces"))
 
 # Search the current user's content
 @workspace.route("/search")
@@ -555,5 +590,115 @@ def restore_version(page_id, version_id):
     page.content = version.content
 
     db.session.commit()
+
+    return redirect(url_for("workspace.view_page", page_id=page.id))
+
+# Allowed attachment file types
+ALLOWED_EXTENSIONS = {
+    "pdf", "png", "jpg", "jpeg", "gif", "webp",
+    "txt", "md", "csv", "json",
+    "py", "js", "html", "css", "java", "sql"
+}
+
+
+def allowed_file(filename):
+    return (
+        "." in filename
+        and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+    )
+
+
+# Upload an attachment to a page
+@workspace.route(
+    "/page/<int:page_id>/attachments/upload",
+    methods=["POST"]
+)
+@login_required
+def upload_attachment(page_id):
+    page = get_owned_page(page_id)
+
+    uploaded_file = request.files.get("file")
+
+    if not uploaded_file or not uploaded_file.filename:
+        abort(400, description="Please select a file.")
+
+    original_filename = secure_filename(uploaded_file.filename)
+
+    if not original_filename or not allowed_file(original_filename):
+        abort(400, description="This file type is not allowed.")
+
+    extension = original_filename.rsplit(".", 1)[1].lower()
+    stored_filename = f"{uuid.uuid4().hex}.{extension}"
+
+    upload_folder = current_app.config["UPLOAD_FOLDER"]
+    os.makedirs(upload_folder, exist_ok=True)
+
+    file_path = os.path.join(upload_folder, stored_filename)
+
+    uploaded_file.save(file_path)
+
+    attachment = Attachment(
+        original_filename=original_filename,
+        stored_filename=stored_filename,
+        page_id=page.id
+    )
+
+    try:
+        db.session.add(attachment)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        raise
+
+    return redirect(url_for("workspace.view_page", page_id=page.id))
+
+
+# Download an attachment
+@workspace.route(
+    "/page/<int:page_id>/attachments/<int:attachment_id>/download"
+)
+@login_required
+def download_attachment(page_id, attachment_id):
+    page = get_owned_page(page_id)
+
+    attachment = Attachment.query.filter_by(
+        id=attachment_id,
+        page_id=page.id
+    ).first_or_404()
+
+    return send_from_directory(
+        current_app.config["UPLOAD_FOLDER"],
+        attachment.stored_filename,
+        as_attachment=True,
+        download_name=attachment.original_filename
+    )
+
+
+# Delete an attachment
+@workspace.route(
+    "/page/<int:page_id>/attachments/<int:attachment_id>/delete",
+    methods=["POST"]
+)
+@login_required
+def delete_attachment(page_id, attachment_id):
+    page = get_owned_page(page_id)
+
+    attachment = Attachment.query.filter_by(
+        id=attachment_id,
+        page_id=page.id
+    ).first_or_404()
+
+    file_path = os.path.join(
+        current_app.config["UPLOAD_FOLDER"],
+        attachment.stored_filename
+    )
+
+    db.session.delete(attachment)
+    db.session.commit()
+
+    if os.path.isfile(file_path):
+        os.remove(file_path)
 
     return redirect(url_for("workspace.view_page", page_id=page.id))

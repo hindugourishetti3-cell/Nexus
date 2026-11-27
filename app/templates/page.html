@@ -161,6 +161,89 @@
                 </div>
 
             </article>
+            <!-- Page Attachments -->
+            <section class="subpages-section">
+
+                <div class="section-header">
+                    <div>
+                        <p class="eyebrow">Files & Documents</p>
+                        <h2>Attachments</h2>
+                    </div>
+                </div>
+
+                <form
+                    method="POST"
+                    action="{{ url_for('workspace.upload_attachment', page_id=page.id) }}"
+                    enctype="multipart/form-data"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <input
+                        type="file"
+                        name="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.json,.py,.js,.html,.css,.java,.sql"
+                        required
+                    >
+
+                    <button type="submit" class="primary-button">Upload File</button>
+                </form>
+
+                <div class="subpage-list">
+
+                    {% if page.attachments %}
+
+                        {% for attachment in page.attachments %}
+
+                            <div class="subpage-item">
+
+                                <span class="subpage-title">
+                                    {{ attachment.original_filename }}
+                                </span>
+
+                                <a href="{{ url_for(
+                                    'workspace.download_attachment',
+                                    page_id=page.id,
+                                    attachment_id=attachment.id
+                                ) }}" class="text-link">
+                                    Download
+                                </a>
+
+                                <form
+                                    method="POST"
+                                    action="{{ url_for(
+                                        'workspace.delete_attachment',
+                                        page_id=page.id,
+                                        attachment_id=attachment.id
+                                    ) }}"
+                                    onsubmit="return confirm('Delete this attachment?');"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="csrf_token"
+                                        value="{{ csrf_token() }}"
+                                    >
+
+                                    <button type="submit" class="danger-button">
+                                        Delete
+                                    </button>
+                                </form>
+
+                            </div>
+
+                        {% endfor %}
+
+                    {% else %}
+
+                        <div class="empty-subpages">
+                            <p>No attachments yet.</p>
+                            <span>Upload PDFs, images, or code files.</span>
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </section>
 
             <!-- Nested pages section -->
 

@@ -1,7 +1,7 @@
 from flask import Flask, render_template
 from .config import Config
 from .database import db
-from .models import User, Workspace, Page
+from .models import User, Workspace, Page, Attachment
 from .auth import auth
 from flask_login import LoginManager, login_required, current_user
 from .workspace import workspace

@@ -2,7 +2,7 @@
 from .database import db
 from datetime import datetime
 from flask_login import UserMixin
-
+from datetime import datetime
 
 class User(UserMixin, db.Model):
     __tablename__ = "users"
@@ -75,6 +75,30 @@ class PageVersion(db.Model):
         backref=db.backref(
             "versions",
             lazy=True,
+            cascade="all, delete-orphan"
+        )
+    )
+class Attachment(db.Model):
+    __tablename__ = "attachments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    original_filename = db.Column(db.String(255), nullable=False)
+    stored_filename = db.Column(db.String(255), nullable=False)
+    uploaded_at = db.Column(
+        db.DateTime,
+        default=datetime.utcnow
+    )
+
+    page_id = db.Column(
+        db.Integer,
+        db.ForeignKey("page.id"),
+        nullable=False
+    )
+
+    page = db.relationship(
+        "Page",
+        backref=db.backref(
+            "attachments",
             cascade="all, delete-orphan"
         )
     )
