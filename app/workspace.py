@@ -10,7 +10,7 @@ import html
 import os
 import uuid
 from werkzeug.utils import secure_filename
-from .models import Workspace, Page, PageVersion, Attachment
+from .models import Workspace, Page, PageVersion, Attachment,Tag
 
 from flask_login import login_required, current_user
 from sqlalchemy import func
@@ -37,6 +37,31 @@ def get_owned_page(page_id):
         Page.id == page_id,
         Workspace.owner_id == current_user.id
     ).first_or_404()
+def update_page_tags(page, tag_text):
+    tag_names = {
+        name.strip().lower()
+        for name in tag_text.split(",")
+        if name.strip()
+    }
+
+    tags = []
+
+    for name in tag_names:
+        tag = Tag.query.filter_by(
+            name=name,
+            owner_id=current_user.id
+        ).first()
+
+        if not tag:
+            tag = Tag(
+                name=name,
+                owner_id=current_user.id
+            )
+            db.session.add(tag)
+
+        tags.append(tag)
+
+    page.tags = tags
 
 # Convert [[Page Title]] into clickable internal links
 def render_internal_links(content, workspace_id):
@@ -233,6 +258,7 @@ def create_page(workspace_id):
         )
 
         db.session.add(new_page)
+        update_page_tags(new_page, request.form.get("tags", ""))
         db.session.commit()
 
         return redirect(
@@ -280,6 +306,7 @@ def create_child_page(page_id):
         )
 
         db.session.add(new_page)
+        update_page_tags(new_page, request.form.get("tags", ""))
         db.session.commit()
 
         return redirect(
@@ -375,6 +402,7 @@ def edit_page(page_id):
 
         page.title = title
         page.content = content
+        update_page_tags(page, request.form.get("tags", ""))
 
         db.session.commit()
 
@@ -470,7 +498,9 @@ def edit_workspace(workspace_id):
         workspace=selected_workspace
     )
 
-# Delete a workspace, its pages, and their attachment files
+
+
+# Delete a workspace, its pages, subpages, and attachment files
 @workspace.route(
     "/workspace/<int:workspace_id>/delete",
     methods=["POST"]
@@ -478,23 +508,40 @@ def edit_workspace(workspace_id):
 @login_required
 def delete_workspace(workspace_id):
     selected_workspace = get_owned_workspace(workspace_id)
+    workspace_id = selected_workspace.id
 
-    root_pages = Page.query.filter_by(
-        workspace_id=selected_workspace.id,
-        parent_id=None
+    # Fetch every page belonging to this workspace
+    all_pages = Page.query.filter_by(
+        workspace_id=workspace_id
     ).all()
 
+    # Collect attachment paths before deleting pages
     file_paths = []
 
-    for page in root_pages:
-        file_paths.extend(get_attachment_file_paths(page))
+    for page in all_pages:
+        for attachment in page.attachments:
+            file_paths.append(
+                os.path.join(
+                    current_app.config["UPLOAD_FOLDER"],
+                    attachment.stored_filename
+                )
+            )
 
+    # Delete every page, including nested pages
+    for page in all_pages:
+        db.session.delete(page)
+
+    db.session.flush()
+
+    # Delete the workspace after its pages
     db.session.delete(selected_workspace)
     db.session.commit()
 
+    # Remove uploaded files from storage
     remove_attachment_files(file_paths)
 
     return redirect(url_for("workspace.workspaces"))
+
 
 # Search the current user's content
 @workspace.route("/search")
@@ -702,3 +749,29 @@ def delete_attachment(page_id, attachment_id):
         os.remove(file_path)
 
     return redirect(url_for("workspace.view_page", page_id=page.id))
+
+
+@workspace.route("/tags/<int:tag_id>")
+@login_required
+def view_tag(tag_id):
+    tag = Tag.query.filter_by(
+        id=tag_id,
+        owner_id=current_user.id
+    ).first_or_404()
+
+    pages = (
+        Page.query
+        .join(Workspace, Page.workspace_id == Workspace.id)
+        .join(Page.tags)
+        .filter(
+            Tag.id == tag.id,
+            Workspace.owner_id == current_user.id
+        )
+        .all()
+    )
+
+    return render_template(
+        "tag_results.html",
+        tag=tag,
+        pages=pages
+    )

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus - Tag Results</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <main class="main-content">
+        <div class="breadcrumb">
+            <a href="{{ url_for('workspace.workspaces') }}">Workspaces</a>
+            <span>›</span>
+            <span>Tag: {{ tag.name }}</span>
+        </div>
+
+        <div class="page-header">
+            <div>
+                <p class="eyebrow">Filtered Pages</p>
+                <h1>#{{ tag.name }}</h1>
+                <p class="page-subtitle">
+                    Pages associated with this tag.
+                </p>
+            </div>
+        </div>
+
+        {% if pages %}
+            <div class="subpage-list">
+                {% for page in pages %}
+                    <a class="subpage-item"
+                       href="{{ url_for('workspace.view_page', page_id=page.id) }}">
+                        <span class="subpage-icon">▤</span>
+                        <span class="subpage-title">{{ page.title }}</span>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p>No pages found for this tag.</p>
+        {% endif %}
+
+        <p style="margin-top: 24px;">
+            <a href="{{ url_for('workspace.workspaces') }}"
+               class="secondary-button">
+                Back to Workspaces
+            </a>
+        </p>
+    </main>
+</body>
+</html>
