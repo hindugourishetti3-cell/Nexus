@@ -1080,3 +1080,246 @@ a {
     background: #4f46e5;
     color: white;
 }
+
+
+/* =================================
+   NEXUS STAGE 2 UI IMPROVEMENTS
+================================= */
+
+/* Authentication pages */
+
+.auth-page {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    background:
+        radial-gradient(circle at top left, #e0e7ff, transparent 40%),
+        #f8fafc;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 38px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.08);
+}
+
+.auth-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 35px;
+    font-size: 23px;
+    font-weight: 750;
+}
+
+.auth-card h1 {
+    margin: 0;
+    font-size: 27px;
+    letter-spacing: -0.7px;
+}
+
+.auth-subtitle {
+    margin: 9px 0 25px;
+    color: var(--secondary);
+    font-size: 14px;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.auth-form label {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.auth-form input {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    outline: none;
+    font-size: 14px;
+    transition: 0.2s;
+}
+
+.auth-form input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px #eef2ff;
+}
+
+.auth-submit {
+    width: 100%;
+    justify-content: center;
+    padding: 13px;
+    margin-top: 15px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.auth-switch {
+    margin: 25px 0 0;
+    text-align: center;
+    color: var(--secondary);
+    font-size: 13px;
+}
+
+.auth-switch a {
+    color: var(--primary);
+    font-weight: 700;
+}
+
+.auth-message {
+    padding: 11px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.auth-message.error {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.auth-message.success {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+/* Consistent transitions */
+
+.primary-button,
+.secondary-button,
+.danger-button,
+.page-card,
+.workspace-card,
+.subpage-item {
+    transition: all 0.2s ease;
+}
+
+.page-card:hover,
+.workspace-card:hover {
+    box-shadow: 0 5px 16px rgba(15, 23, 42, 0.05);
+}
+
+/* Tags */
+
+.page-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.tag-badge {
+    display: inline-flex;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+/* Better editor layout */
+
+.editor-card {
+    width: 100%;
+    max-width: 1100px;
+}
+
+.preview-panel {
+    border-color: var(--border);
+    border-radius: 10px;
+}
+
+.preview-heading {
+    color: var(--text);
+    font-size: 15px;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 700px) {
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+        padding: 12px;
+    }
+
+    .app-shell {
+        display: block;
+    }
+
+    .sidebar .brand {
+        padding-bottom: 12px;
+    }
+
+    .sidebar-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .sidebar-bottom {
+        margin-top: 10px;
+    }
+
+    .main-shell {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .topbar {
+        padding: 12px 16px;
+        height: auto;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .top-search {
+        width: 100%;
+        order: 2;
+    }
+
+    .main-content {
+        padding: 20px 15px;
+    }
+
+    .stats-grid,
+    .workspace-grid,
+    .editor-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 15px;
+    }
+
+    .header-actions {
+        flex-wrap: wrap;
+    }
+
+    .danger-zone {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .page-content-card {
+        padding: 22px 18px;
+    }
+
+    .auth-card {
+        padding: 27px 22px;
+    }
+}

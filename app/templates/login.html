@@ -1,52 +1,50 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Nexus - Login</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Nexus</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+<body class="auth-page">
 
-<body>
+<div class="auth-card">
+    <a href="/" class="auth-brand">
+        <span class="brand-mark">N</span>
+        <span>Nexus</span>
+    </a>
 
+    <p class="eyebrow">WELCOME BACK</p>
     <h1>Login to Nexus</h1>
+    <p class="auth-subtitle">Your knowledge, organized and connected.</p>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
-            <p class="{{ category }}">{{ message }}</p>
+            <p class="auth-message {{ category }}">{{ message }}</p>
         {% endfor %}
     {% endwith %}
 
-    <form method="POST">
-
+    <form method="POST" class="auth-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-        <input
-            type="email"
-            name="email"
-            placeholder="Email"
-            required
-        >
+        <label for="email">Email address</label>
+        <input id="email" type="email" name="email"
+               placeholder="you@example.com" required>
 
-        <br><br>
+        <label for="password">Password</label>
+        <input id="password" type="password" name="password"
+               placeholder="Enter your password" required>
 
-        <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            required
-        >
-
-        <br><br>
-
-        <button type="submit">
-            Login
+        <button type="submit" class="primary-button auth-submit">
+            Login to Nexus →
         </button>
-
     </form>
 
-    <p>
+    <p class="auth-switch">
         Don't have an account?
-        <a href="/register">Register</a>
+        <a href="{{ url_for('auth.register') }}">Create one</a>
     </p>
+</div>
 
 </body>
 </html>
