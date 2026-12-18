@@ -1,8 +1,9 @@
 
 from flask import (
     Blueprint, render_template, request, redirect, url_for,
-    current_app, send_from_directory, abort
+    current_app, send_from_directory, send_file, abort
 )
+from io import BytesIO
 import markdown
 import bleach
 import re
@@ -16,6 +17,11 @@ from flask_login import login_required, current_user
 from sqlalchemy import func
 
 from .database import db
+from .storage import (
+    upload_attachment as store_attachment,
+    download_attachment as fetch_attachment,
+    delete_attachments as remove_attachments
+)
 
 workspace = Blueprint("workspace", __name__)
 
@@ -414,29 +420,18 @@ def edit_page(page_id):
         workspace=selected_workspace
     )
 
-# Collect attachment file paths from a page and all its subpages
+# Collect attachment storage keys from a page and all its subpages
 def get_attachment_file_paths(page):
-    file_paths = []
-
-    for attachment in page.attachments:
-        file_paths.append(
-            os.path.join(
-                current_app.config["UPLOAD_FOLDER"],
-                attachment.stored_filename
-            )
-        )
+    stored_filenames = [
+        attachment.stored_filename
+        for attachment in page.attachments
+    ]
 
     for child in page.children:
-        file_paths.extend(get_attachment_file_paths(child))
+        stored_filenames.extend(get_attachment_file_paths(child))
 
-    return file_paths
+    return stored_filenames
 
-
-# Remove physical attachment files
-def remove_attachment_files(file_paths):
-    for file_path in file_paths:
-        if os.path.isfile(file_path):
-            os.remove(file_path)
 
 # Delete a page, its nested children, and their attachment files
 @workspace.route("/page/<int:page_id>/delete", methods=["POST"])
@@ -451,7 +446,7 @@ def delete_page(page_id):
     db.session.delete(page)
     db.session.commit()
 
-    remove_attachment_files(file_paths)
+    remove_attachments(file_paths)
 
     return redirect(
         url_for(
@@ -515,17 +510,12 @@ def delete_workspace(workspace_id):
         workspace_id=workspace_id
     ).all()
 
-    # Collect attachment paths before deleting pages
+    # Collect attachment storage keys before deleting pages
     file_paths = []
 
     for page in all_pages:
         for attachment in page.attachments:
-            file_paths.append(
-                os.path.join(
-                    current_app.config["UPLOAD_FOLDER"],
-                    attachment.stored_filename
-                )
-            )
+            file_paths.append(attachment.stored_filename)
 
     # Delete every page, including nested pages
     for page in all_pages:
@@ -538,7 +528,7 @@ def delete_workspace(workspace_id):
     db.session.commit()
 
     # Remove uploaded files from storage
-    remove_attachment_files(file_paths)
+    remove_attachments(file_paths)
 
     return redirect(url_for("workspace.workspaces"))
 
@@ -677,13 +667,6 @@ def upload_attachment(page_id):
     extension = original_filename.rsplit(".", 1)[1].lower()
     stored_filename = f"{uuid.uuid4().hex}.{extension}"
 
-    upload_folder = current_app.config["UPLOAD_FOLDER"]
-    os.makedirs(upload_folder, exist_ok=True)
-
-    file_path = os.path.join(upload_folder, stored_filename)
-
-    uploaded_file.save(file_path)
-
     attachment = Attachment(
         original_filename=original_filename,
         stored_filename=stored_filename,
@@ -691,12 +674,18 @@ def upload_attachment(page_id):
     )
 
     try:
+        store_attachment(stored_filename, uploaded_file)
         db.session.add(attachment)
         db.session.commit()
     except Exception:
         db.session.rollback()
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        try:
+            remove_attachments([stored_filename])
+        except Exception:
+            current_app.logger.exception(
+                "Could not clean up failed attachment upload: %s",
+                stored_filename
+            )
         raise
 
     return redirect(url_for("workspace.view_page", page_id=page.id))
@@ -714,6 +703,15 @@ def download_attachment(page_id, attachment_id):
         id=attachment_id,
         page_id=page.id
     ).first_or_404()
+
+    file_data = fetch_attachment(attachment.stored_filename)
+
+    if file_data is not None:
+        return send_file(
+            BytesIO(file_data),
+            as_attachment=True,
+            download_name=attachment.original_filename
+        )
 
     return send_from_directory(
         current_app.config["UPLOAD_FOLDER"],
@@ -737,16 +735,12 @@ def delete_attachment(page_id, attachment_id):
         page_id=page.id
     ).first_or_404()
 
-    file_path = os.path.join(
-        current_app.config["UPLOAD_FOLDER"],
-        attachment.stored_filename
-    )
+    stored_filename = attachment.stored_filename
 
     db.session.delete(attachment)
     db.session.commit()
 
-    if os.path.isfile(file_path):
-        os.remove(file_path)
+    remove_attachments([stored_filename])
 
     return redirect(url_for("workspace.view_page", page_id=page.id))
 
