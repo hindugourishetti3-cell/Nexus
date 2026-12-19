@@ -1,4 +1,4 @@
-from flask import Flask, render_template
+from flask import Flask, render_template, redirect, url_for
 from .config import Config
 from .database import db
 from .models import User, Workspace, Page, Attachment,Tag
@@ -36,7 +36,7 @@ def create_app():
 
     @app.route("/")
     def home():
-        return "<h1>Nexus is Alive 🚀</h1>"
+        return redirect(url_for("auth.login"))
 
     @app.route("/dashboard")
     @login_required
